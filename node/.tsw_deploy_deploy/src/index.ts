@@ -393,6 +393,8 @@ class NodeTools {
    * @param sshKey SSH key file
    * @param hostname SSH hostname
    * @param cacheEnabled Enable cache busting
+   * @param deployPath Deploy path
+   * @param keepReleases Number of releases to keep in the server, 0 uses the default of the essh deploy:extract task
    * @returns Server output
    */
   @func()
@@ -403,10 +405,20 @@ class NodeTools {
     hostname: string,
     cacheEnabled: boolean = false,
     deployPath: string = "/home/ubuntu/.deploy/",
+    keepReleases: number = 0,
   ): Promise<string> {
     let cacheBuster = "";
     if (!cacheEnabled) {
       cacheBuster = Date.now().toString();
+    }
+
+    if (!Number.isInteger(keepReleases) || keepReleases < 0) {
+      throw new Error("keepReleases must be a positive integer, or 0 to use the default");
+    }
+
+    const extractCli = ["essh", "deploy:extract", hostname, deployPath];
+    if (keepReleases > 0) {
+      extractCli.push(keepReleases.toString());
     }
 
     return dag
@@ -416,7 +428,7 @@ class NodeTools {
       .withFile("/root/.aws/credentials", awsCredentials)
       .withFile("/root/.ssh/id_rsa", sshKey)
       .withEnvVariable("CACHEBUSTER", cacheBuster)
-      .withExec(["essh", "deploy:extract", hostname, deployPath])
+      .withExec(extractCli)
       .stdout();
   }
 
@@ -435,6 +447,7 @@ class NodeTools {
    * @param includeFiles Include files in the build
    * @param cacheEnabled Enable cache busting
    * @param deployPath Deploy path
+   * @param keepReleases Number of releases to keep in the server, 0 uses the default of the essh deploy:extract task
    * @returns Deployment output
    */
   @func()
@@ -452,6 +465,7 @@ class NodeTools {
     includeFiles: string = "",
     cacheEnabled: boolean = false,
     deployPath: string = "/home/ubuntu/.deploy/",
+    keepReleases: number = 0,
   ): Promise<string> {
     const tgz = this.exportTgz(
       source,
@@ -478,7 +492,8 @@ class NodeTools {
       sshKey,
       hostname,
       cacheEnabled,
-      deployPath
+      deployPath,
+      keepReleases
     );
   }
 
